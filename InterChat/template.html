@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Int</title>
+<meta name="application-name" content="Int">
+<meta name="apple-mobile-web-app-title" content="Int">
+<link rel="icon" type="image/png" href="data:image/png;base64,FAVICON_B64_HERE">
+<link rel="apple-touch-icon" href="data:image/png;base64,FAVICON_B64_HERE">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0a;--fg:#e8e8e8;--dim:#555;--accent:#c8f542;
+  --border:#1e1e1e;--red:#ff8080;--dm:#ff6b6b;--admin:#ffcc44;
+}
+html,body{height:100%;background:var(--bg);color:var(--fg);
+  font-family:'Courier Prime','Courier New',monospace;font-size:15px;line-height:1.6;
+  -webkit-text-size-adjust:100%}
+
+/* ── ENTRY ── */
+#entry{height:100dvh;display:flex;flex-direction:column;justify-content:center;
+  align-items:flex-start;padding:0 10vw}
+#entry .label{color:var(--dim);font-size:11px;letter-spacing:.2em;
+  text-transform:uppercase;margin-bottom:18px}
+#entry h1{font-size:clamp(1.8rem,5vw,4rem);font-weight:700;margin-bottom:48px;
+  letter-spacing:-.02em}
+#entry h1 span{color:var(--accent)}
+#name-input{background:transparent;border:none;border-bottom:1px solid var(--fg);
+  color:var(--fg);font-family:inherit;font-size:clamp(1.1rem,3vw,1.5rem);
+  padding:8px 0;width:min(420px,80vw);outline:none;caret-color:var(--accent)}
+#name-input::placeholder{color:var(--dim)}
+.hint{margin-top:16px;font-size:11px;color:var(--dim);letter-spacing:.1em}
+
+/* ── CHAT LAYOUT ── */
+#chat{display:none;height:100dvh;flex-direction:column;overflow:hidden}
+
+/* ── HEADER ── */
+#chat-header{padding:10px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;gap:8px;min-height:48px}
+.header-left{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.logo{font-size:11px;letter-spacing:.2em;color:var(--dim);
+  text-transform:uppercase;white-space:nowrap}
+#status-dot{width:7px;height:7px;border-radius:50%;background:var(--dim);
+  display:inline-block;margin-right:6px;transition:background .3s;flex-shrink:0}
+#status-dot.connected{background:var(--accent)}
+.header-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+#user-tag{font-size:12px;color:var(--accent);white-space:nowrap;max-width:120px;
+  overflow:hidden;text-overflow:ellipsis}
+#user-tag.is-admin{color:var(--admin)}
+
+/* ── BUTTONS ── */
+.hdr-btn{background:none;border:1px solid var(--border);color:var(--dim);
+  font-family:inherit;font-size:11px;padding:4px 9px;cursor:pointer;
+  letter-spacing:.08em;text-transform:uppercase;transition:all .2s;
+  position:relative;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.hdr-btn:hover,.hdr-btn:active{border-color:var(--accent);color:var(--accent)}
+
+#pin-badge{position:absolute;top:-6px;right:-6px;background:var(--accent);
+  color:#000;font-size:9px;font-weight:700;border-radius:50%;width:16px;height:16px;
+  display:none;align-items:center;justify-content:center}
+#pin-badge.show{display:flex}
+
+/* ── USERS SIDEBAR ── */
+#users-panel{position:fixed;top:0;right:0;width:min(200px,60vw);height:100dvh;
+  background:#0d0d0d;border-left:1px solid var(--border);z-index:50;
+  transform:translateX(100%);transition:transform .25s;display:flex;
+  flex-direction:column}
+#users-panel.open{transform:translateX(0)}
+#users-panel-hdr{padding:12px 14px;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+#users-panel-hdr span{font-size:10px;letter-spacing:.15em;color:var(--dim);
+  text-transform:uppercase}
+.panel-close{background:none;border:none;color:var(--dim);cursor:pointer;
+  font-size:18px;line-height:1;font-family:inherit}
+.panel-close:hover{color:var(--fg)}
+#user-list{padding:10px 14px;overflow-y:auto;flex:1;display:flex;
+  flex-direction:column;gap:6px}
+.user-item{font-size:13px;color:var(--fg);display:flex;align-items:center;gap:6px}
+.user-item.admin-user{color:var(--admin)}
+.user-item::before{content:'';width:6px;height:6px;border-radius:50%;
+  background:var(--accent);flex-shrink:0}
+
+/* ── TYPING INDICATOR ── */
+#typing-bar{padding:4px 20px;font-size:11px;color:var(--dim);font-style:italic;
+  min-height:22px;flex-shrink:0;letter-spacing:.03em}
+
+/* ── MESSAGES ── */
+#messages{flex:1;overflow-y:auto;padding:16px 20px;display:flex;
+  flex-direction:column;gap:5px;scrollbar-width:thin;
+  scrollbar-color:var(--border) transparent;overscroll-behavior:contain}
+#messages::-webkit-scrollbar{width:3px}
+#messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* Auto-scroll toggle */
+#scroll-lock{position:fixed;bottom:90px;right:16px;background:var(--border);
+  border:none;color:var(--dim);font-family:inherit;font-size:11px;
+  padding:5px 10px;cursor:pointer;display:none;z-index:10;
+  border-radius:2px;letter-spacing:.05em}
+#scroll-lock.show{display:block}
+#scroll-lock:hover{color:var(--accent);border-color:var(--accent)}
+
+.msg-line{font-size:14px;line-height:1.7;word-break:break-word;
+  animation:fadein .12s ease;display:flex;flex-direction:column;gap:1px}
+@keyframes fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+
+.msg-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.msg-timestamp{font-size:10px;color:var(--dim);flex-shrink:0;
+  letter-spacing:.02em;margin-left:4px;user-select:none}
+.msg-line .prefix{color:var(--accent);user-select:none;flex-shrink:0;font-size:14px}
+.msg-line.own .prefix{color:#7ec8f5}
+.msg-line.admin-msg .prefix{color:var(--admin)}
+.msg-line.system{color:var(--dim);font-style:italic;font-size:12px;padding:1px 0}
+.msg-line.dm-msg .msg-row{background:rgba(255,107,107,.07);
+  padding:3px 8px;border-left:2px solid var(--dm)}
+.msg-line.dm-msg .prefix{color:var(--dm)}
+
+.msg-actions{display:none;gap:4px;margin-left:2px;flex-shrink:0}
+.msg-row:hover .msg-actions,.msg-row:focus-within .msg-actions{display:flex}
+.action-btn{background:none;border:none;color:var(--dim);cursor:pointer;
+  font-size:11px;padding:0 2px;font-family:inherit;transition:color .15s;
+  -webkit-tap-highlight-color:transparent}
+.action-btn:hover{color:var(--accent)}
+
+/* ── FILE MESSAGES ── */
+.file-bubble{margin-top:4px;max-width:100%}
+.file-bubble img{max-width:min(280px,70vw);max-height:200px;border-radius:4px;
+  display:block;cursor:zoom-in;border:1px solid var(--border)}
+.file-link{color:var(--accent);font-size:13px;text-decoration:none;
+  border:1px solid var(--border);padding:4px 10px;display:inline-flex;
+  align-items:center;gap:6px}
+.file-link:hover{border-color:var(--accent)}
+
+/* ── INPUT AREA ── */
+#input-area{border-top:1px solid var(--border);padding:10px 16px;
+  display:flex;align-items:center;gap:8px;flex-shrink:0;
+  min-height:52px}
+#input-prefix{color:var(--accent);white-space:nowrap;font-size:14px;
+  flex-shrink:0;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+#input-prefix.admin-prefix{color:var(--admin)}
+#msg-input{flex:1;background:transparent;border:none;color:var(--fg);
+  font-family:inherit;font-size:14px;outline:none;caret-color:var(--accent);
+  min-width:0}
+#msg-input::placeholder{color:var(--dim)}
+#attach-btn{background:none;border:none;color:var(--dim);cursor:pointer;
+  font-size:20px;line-height:1;padding:2px 4px;transition:color .2s;
+  flex-shrink:0;-webkit-tap-highlight-color:transparent}
+#attach-btn:hover{color:var(--accent)}
+#file-input{display:none}
+
+/* ── UPLOAD PROGRESS ── */
+#upload-bar{height:2px;background:var(--accent);width:0%;
+  transition:width .3s;flex-shrink:0;display:none}
+
+/* ── CMD HINT ── */
+#cmd-hint{padding:4px 16px;font-size:10px;color:#333;
+  border-top:1px solid var(--border);letter-spacing:.04em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmd-hint kbd{color:#444;font-family:inherit}
+
+/* ── PINNED PANEL ── */
+#pin-panel{position:fixed;top:56px;right:12px;width:min(360px,92vw);
+  background:#0f0f0f;border:1px solid var(--border);z-index:100;
+  display:none;flex-direction:column;box-shadow:0 12px 48px #000b;
+  max-height:65dvh}
+#pin-panel.open{display:flex}
+#pin-panel-header{padding:10px 14px;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+#pin-panel-header span{font-size:10px;letter-spacing:.15em;
+  color:var(--dim);text-transform:uppercase}
+#pin-list{overflow-y:auto;flex:1;padding:10px 14px;
+  display:flex;flex-direction:column;gap:8px}
+.pin-item{border:1px solid var(--border);padding:9px 11px;
+  font-size:13px;position:relative}
+.pin-item .pin-user{color:var(--accent);font-size:11px;margin-bottom:3px}
+.pin-item .pin-text{color:var(--fg);word-break:break-word}
+.pin-item .pin-meta{font-size:10px;color:var(--dim);margin-top:5px}
+.unpin-btn{position:absolute;top:7px;right:7px;background:none;
+  border:none;color:var(--dim);cursor:pointer;font-size:13px;
+  font-family:inherit;-webkit-tap-highlight-color:transparent}
+.unpin-btn:hover{color:var(--red)}
+#pin-empty{color:var(--dim);font-size:13px;font-style:italic;
+  text-align:center;padding:20px 0}
+
+/* ── IMAGE ZOOM ── */
+#img-overlay{position:fixed;inset:0;background:#000d;z-index:200;
+  display:none;align-items:center;justify-content:center;cursor:zoom-out}
+#img-overlay.open{display:flex}
+#img-overlay img{max-width:92vw;max-height:92dvh;object-fit:contain}
+
+/* ── TABLET (>= 600px) ── */
+@media(min-width:600px){
+  #messages{padding:20px 28px}
+  #input-area{padding:12px 24px}
+  #cmd-hint{padding:5px 24px;font-size:11px}
+  #chat-header{padding:12px 20px}
+  #typing-bar{padding:4px 28px}
+  .msg-line{font-size:15px}
+  .file-bubble img{max-width:320px;max-height:240px}
+}
+/* ── TABLET LANDSCAPE / DESKTOP (>= 900px) ── */
+@media(min-width:900px){
+  #messages{padding:22px 32px}
+  #input-area{padding:14px 28px}
+  #input-prefix{max-width:60%}
+}
+</style>
+</head>
+<body>
+
+<!-- Entry -->
+<div id="entry">
+  <div class="label">InterChat · local</div>
+  <h1>¿Cómo te <span>llamas?</span></h1>
+  <input id="name-input" type="text" placeholder="tu nombre" autocomplete="off"
+         spellcheck="false" autofocus inputmode="text" />
+  <div class="hint">↵ enter para entrar</div>
+</div>
+
+<!-- Chat -->
+<div id="chat">
+  <div id="chat-header">
+    <div class="header-left">
+      <div class="logo"><span id="status-dot"></span>Int</div>
+    </div>
+    <div class="header-right">
+      <button class="hdr-btn" id="users-btn">👥</button>
+      <button class="hdr-btn" id="pin-btn">📌<span id="pin-badge"></span></button>
+      <div id="user-tag"></div>
+    </div>
+  </div>
+
+  <div id="typing-bar"></div>
+  <div id="messages"></div>
+  <button id="scroll-lock">↓ nuevos</button>
+
+  <div id="input-area">
+    <span id="input-prefix"></span>
+    <input id="msg-input" type="text" placeholder="escribe algo..."
+           autocomplete="off" spellcheck="false" />
+    <button id="attach-btn" title="Adjuntar">⊕</button>
+    <input id="file-input" type="file"
+           accept="image/*,video/*,audio/*,.pdf,.txt,.zip" multiple />
+  </div>
+  <div id="upload-bar"></div>
+  <div id="cmd-hint">
+    <kbd>/nick</kbd> nombre · <kbd>/msg</kbd> usuario texto · <kbd>/kick</kbd> usuario (admin) ·
+    <kbd>/filesave</kbd> · <kbd>!</kbd>mensaje = hora real · ⊕ adjuntar
+  </div>
+</div>
+
+<!-- Users panel -->
+<div id="users-panel">
+  <div id="users-panel-hdr">
+    <span>En línea</span>
+    <button class="panel-close" id="users-close">×</button>
+  </div>
+  <div id="user-list"></div>
+</div>
+
+<!-- Pinned floating panel -->
+<div id="pin-panel">
+  <div id="pin-panel-header">
+    <span>Mensajes fijados</span>
+    <button class="panel-close" id="pin-close">×</button>
+  </div>
+  <div id="pin-list"><div id="pin-empty">No hay mensajes fijados</div></div>
+</div>
+
+<!-- Image zoom overlay -->
+<div id="img-overlay"><img id="overlay-img" src="" /></div>
+
+<script>
+const SECRET = '{{SECRET}}';
+let username = '';
+let isAdmin  = false;
+let ws;
+let autoScroll = true;
+let typingTimer;
+let currentTypers = new Set();
+
+const $ = id => document.getElementById(id);
+const $entry     = $('entry');
+const $chat      = $('chat');
+const $nameIn    = $('name-input');
+const $messages  = $('messages');
+const $msgInput  = $('msg-input');
+const $prefix    = $('input-prefix');
+const $userTag   = $('user-tag');
+const $dot       = $('status-dot');
+const $pinBtn    = $('pin-btn');
+const $pinPanel  = $('pin-panel');
+const $pinClose  = $('pin-close');
+const $pinList   = $('pin-list');
+const $pinBadge  = $('pin-badge');
+const $pinEmpty  = $('pin-empty');
+const $attachBtn = $('attach-btn');
+const $fileInput = $('file-input');
+const $uploadBar = $('upload-bar');
+const $overlay   = $('img-overlay');
+const $overlayImg= $('overlay-img');
+const $typingBar = $('typing-bar');
+const $userList  = $('user-list');
+const $usersBtn  = $('users-btn');
+const $usersPanel= $('users-panel');
+const $usersClose= $('users-close');
+const $scrollLock= $('scroll-lock');
+
+// ── Entry ──────────────────────────────────────────────────────────────────────
+$nameIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const name = $nameIn.value.trim();
+    if (!name) return;
+    startChat(name);
+  }
+});
+
+function startChat(rawName) {
+  $entry.style.display = 'none';
+  $chat.style.display  = 'flex';
+  connectWS(rawName);
+}
+
+// ── WebSocket ─────────────────────────────────────────────────────────────────
+let rawNameCache = '';
+function connectWS(rawName) {
+  if (rawName) rawNameCache = rawName;
+  ws = new WebSocket('wss://' + location.host + '/ws?s=' + SECRET);
+
+  ws.onopen = () => {
+    $dot.classList.add('connected');
+    ws.send(JSON.stringify({ type: 'join', user: rawNameCache }));
+  };
+
+  ws.onclose = () => {
+    $dot.classList.remove('connected');
+    setTimeout(connectWS, 2500);
+  };
+
+  ws.onmessage = e => {
+    const data = JSON.parse(e.data);
+
+    if (data.type === 'joined') {
+      username = data.user;
+      isAdmin  = data.isAdmin;
+      $userTag.textContent = isAdmin ? '⚡ ' + username : username;
+      $userTag.className   = isAdmin ? 'is-admin' : '';
+      $prefix.textContent  = username + ':~$ ';
+      $prefix.className    = isAdmin ? 'admin-prefix' : '';
+      return;
+    }
+    if (data.type === 'history') {
+      data.messages.forEach(m => renderMsg(m, false));
+      scrollBottom(); return;
+    }
+    if (data.type === 'pinned_list') { renderPinned(data.pinned); return; }
+    if (data.type === 'user_list')   { renderUserList(data.users); return; }
+    if (data.type === 'filesave_ok') {
+      renderMsg({ type:'system', text:'✓ guardado en: ' + data.filepath }, true); return;
+    }
+    if (data.type === 'typing') {
+      if (data.user === username) return;
+      if (data.active) currentTypers.add(data.user);
+      else             currentTypers.delete(data.user);
+      updateTypingBar(); return;
+    }
+    if (data.type === 'nick_changed') {
+      username = data.newName;
+      $userTag.textContent = isAdmin ? '⚡ ' + username : username;
+      $prefix.textContent  = username + ':~$ ';
+      return;
+    }
+    if (data.type === 'kicked') {
+      renderMsg({ type:'system', text:'⛔ Fuiste expulsado por ' + data.by }, true);
+      ws.close();
+      setTimeout(() => {
+        // reconnect after 5s (server allows re-entry)
+        connectWS();
+      }, 5000);
+      return;
+    }
+    renderMsg(data, true);
+  };
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderMsg(msg, scroll) {
+  const div = document.createElement('div');
+
+  if (msg.type === 'system') {
+    div.className   = 'msg-line system';
+    div.textContent = '// ' + msg.text;
+
+  } else if (msg.type === 'dm') {
+    div.className = 'msg-line dm-msg';
+    const row = document.createElement('div');
+    row.className = 'msg-row';
+    const isDM = msg.from === username;
+    const label = isDM ? 'DM → ' + msg.to : 'DM ← ' + msg.from;
+    row.innerHTML = '<span class="prefix">' + esc(label) + ':~$&nbsp;</span>'
+                  + '<span>' + linkify(esc(msg.text)) + '</span>';
+    div.appendChild(row);
+
+  } else if (msg.type === 'file_msg') {
+    const isOwn = msg.user === username;
+    div.className = 'msg-line' + (isOwn ? ' own' : '');
+    const row = document.createElement('div');
+    row.className = 'msg-row';
+    row.innerHTML = '<span class="prefix">' + esc(msg.user) + ':~$&nbsp;</span>';
+    if (msg.ts_str) {
+      const ts = document.createElement('span');
+      ts.className = 'msg-timestamp'; ts.textContent = msg.ts_str;
+      row.appendChild(ts);
+    }
+    const actions = makeActions(msg);
+    row.appendChild(actions);
+    div.appendChild(row);
+    const bubble = document.createElement('div');
+    bubble.className = 'file-bubble';
+    const isImg = msg.mime && msg.mime.startsWith('image/');
+    const fileUrl = '/file/' + encodeURIComponent(msg.filename) + '?s=' + SECRET;
+    if (isImg) {
+      const img = document.createElement('img');
+      img.src = fileUrl; img.alt = msg.original;
+      img.onclick = () => openZoom(fileUrl);
+      bubble.appendChild(img);
+    } else {
+      const a = document.createElement('a');
+      a.href = fileUrl; a.download = msg.original; a.target = '_blank';
+      a.className = 'file-link';
+      a.innerHTML = '📎 ' + esc(msg.original);
+      bubble.appendChild(a);
+    }
+    div.appendChild(bubble);
+
+  } else if (msg.type === 'msg') {
+    const isOwn   = msg.user === username;
+    const isAdminM= msg.isAdmin;
+    div.className = 'msg-line' + (isOwn ? ' own' : '') + (isAdminM ? ' admin-msg' : '');
+    const row = document.createElement('div');
+    row.className = 'msg-row';
+    row.innerHTML = '<span class="prefix">' + esc(msg.user) + ':~$&nbsp;</span>'
+                  + '<span>' + linkify(esc(msg.text)) + '</span>';
+    if (msg.ts_str) {
+      const ts = document.createElement('span');
+      ts.className = 'msg-timestamp'; ts.textContent = msg.ts_str;
+      row.appendChild(ts);
+    }
+    const actions = makeActions(msg);
+    row.appendChild(actions);
+    div.appendChild(row);
+  }
+
+  $messages.appendChild(div);
+  if (scroll) {
+    if (autoScroll) scrollBottom();
+    else { $scrollLock.classList.add('show'); }
+  }
+}
+
+function makeActions(msg) {
+  const span = document.createElement('span');
+  span.className = 'msg-actions';
+  const pin = document.createElement('button');
+  pin.className = 'action-btn'; pin.title = 'Fijar'; pin.textContent = '📌';
+  pin.onclick = () => pinMsg(msg);
+  span.appendChild(pin);
+  return span;
+}
+
+// ── Auto-scroll ───────────────────────────────────────────────────────────────
+$messages.addEventListener('scroll', () => {
+  const nearBottom = $messages.scrollHeight - $messages.scrollTop - $messages.clientHeight < 80;
+  autoScroll = nearBottom;
+  $scrollLock.classList.toggle('show', !nearBottom);
+});
+$scrollLock.addEventListener('click', () => {
+  autoScroll = true;
+  scrollBottom();
+  $scrollLock.classList.remove('show');
+});
+function scrollBottom() { $messages.scrollTop = $messages.scrollHeight; }
+
+// ── Typing indicator ──────────────────────────────────────────────────────────
+function updateTypingBar() {
+  const arr = [...currentTypers];
+  if (!arr.length) { $typingBar.textContent = ''; return; }
+  const names = arr.slice(0, 3).join(', ');
+  $typingBar.textContent = names + (arr.length > 1 ? ' están escribiendo…' : ' está escribiendo…');
+}
+
+$msgInput.addEventListener('input', () => {
+  if (!ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ type: 'typing', active: true }));
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => {
+    if (ws && ws.readyState === 1)
+      ws.send(JSON.stringify({ type: 'typing', active: false }));
+  }, 1800);
+});
+
+// ── Send message ──────────────────────────────────────────────────────────────
+$msgInput.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const text = $msgInput.value.trim();
+  if (!text || !ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ type: 'msg', user: username, text }));
+  $msgInput.value = '';
+  // stop typing
+  clearTimeout(typingTimer);
+  ws.send(JSON.stringify({ type: 'typing', active: false }));
+});
+
+// ── User list ─────────────────────────────────────────────────────────────────
+function renderUserList(users) {
+  $userList.innerHTML = '';
+  (users || []).forEach(u => {
+    const item = document.createElement('div');
+    item.className = 'user-item' + (u.isAdmin ? ' admin-user' : '');
+    item.textContent = (u.isAdmin ? '⚡ ' : '') + u.user;
+    $userList.appendChild(item);
+  });
+}
+$usersBtn.addEventListener('click', () => $usersPanel.classList.toggle('open'));
+$usersClose.addEventListener('click', () => $usersPanel.classList.remove('open'));
+
+// ── Pinned ────────────────────────────────────────────────────────────────────
+function pinMsg(msg) {
+  if (!ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ type: 'pin', msg, user: username }));
+}
+function renderPinned(list) {
+  while ($pinList.firstChild) $pinList.removeChild($pinList.firstChild);
+  if (!list || !list.length) {
+    $pinBadge.classList.remove('show');
+    $pinList.appendChild($pinEmpty); return;
+  }
+  $pinBadge.textContent = list.length;
+  $pinBadge.classList.add('show');
+  list.forEach(p => {
+    const item = document.createElement('div');
+    item.className = 'pin-item';
+    item.innerHTML =
+      '<div class="pin-user">' + esc(p.user || '') + '</div>' +
+      '<div class="pin-text">' + (p.type==='file_msg' ? '📎 '+esc(p.original||p.filename) : linkify(esc(p.text||''))) + '</div>' +
+      '<div class="pin-meta">Fijado por ' + esc(p.pinnedBy||'?') + ' · ' + fmtDate(p.pinnedAt) + '</div>';
+    const unpin = document.createElement('button');
+    unpin.className = 'unpin-btn'; unpin.textContent = '×';
+    unpin.onclick = () => {
+      if (ws && ws.readyState === 1)
+        ws.send(JSON.stringify({ type: 'unpin', ts: p.ts, user: username }));
+    };
+    item.appendChild(unpin);
+    $pinList.appendChild(item);
+  });
+}
+$pinBtn.addEventListener('click',  () => $pinPanel.classList.toggle('open'));
+$pinClose.addEventListener('click',() => $pinPanel.classList.remove('open'));
+
+// ── File upload ───────────────────────────────────────────────────────────────
+$attachBtn.addEventListener('click', () => $fileInput.click());
+$fileInput.addEventListener('change', async () => {
+  const files = Array.from($fileInput.files);
+  $fileInput.value = '';
+  for (const file of files) await uploadFile(file);
+});
+async function uploadFile(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  $uploadBar.style.display = 'block';
+  $uploadBar.style.width   = '0%';
+  try {
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/upload?s=' + SECRET);
+      xhr.upload.onprogress = ev => {
+        if (ev.lengthComputable)
+          $uploadBar.style.width = (ev.loaded / ev.total * 100) + '%';
+      };
+      xhr.onload = () => {
+        if (xhr.status === 200) {
+          JSON.parse(xhr.responseText).forEach(r => {
+            ws.send(JSON.stringify({
+              type:'file_msg', user:username,
+              filename:r.filename, original:r.original, mime:r.mime
+            }));
+          });
+          resolve();
+        } else reject();
+      };
+      xhr.onerror = reject;
+      xhr.send(fd);
+    });
+  } catch { renderMsg({ type:'system', text:'Error al subir archivo' }, true); }
+  $uploadBar.style.width = '100%';
+  setTimeout(() => { $uploadBar.style.display='none'; $uploadBar.style.width='0%'; }, 600);
+}
+
+// ── Image zoom ────────────────────────────────────────────────────────────────
+function openZoom(src) { $overlayImg.src=src; $overlay.classList.add('open'); }
+$overlay.addEventListener('click', () => $overlay.classList.remove('open'));
+window.openZoom = openZoom;
+
+// ── Linkify ───────────────────────────────────────────────────────────────────
+function linkify(text) {
+  return text.replace(/((https?:\/\/)[^\s<>"]+)/g, url => {
+    const safe  = url.replace(/"/g,'%22');
+    const isImg = /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(url);
+    let out = '<a href="'+safe+'" target="_blank" rel="noopener" style="color:var(--accent)">'+url+'</a>';
+    if (isImg) out += '<br><img src="'+safe+'" class="file-bubble" style="max-width:min(260px,65vw);max-height:160px;margin-top:4px;border-radius:3px;border:1px solid var(--border);cursor:zoom-in;display:block" onclick="openZoom(\''+safe+'\')" />';
+    return out;
+  });
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(t) {
+  return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function fmtDate(ts) {
+  if (!ts) return '';
+  return new Date(ts).toLocaleString('es-CR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+</script>
+</body>
+</html>
